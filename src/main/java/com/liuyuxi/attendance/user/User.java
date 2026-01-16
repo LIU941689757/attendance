@@ -2,6 +2,7 @@ package com.liuyuxi.attendance.user;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 @Entity
 @Table(name = "users")
@@ -21,6 +22,15 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "work_start_time")
+    private LocalTime workStartTime;
+
+    @Column(name = "work_end_time")
+    private LocalTime workEndTime;
+
+    @Column(name = "monthly_work_time_limit")
+    private Integer monthlyWorkTimeLimit;
+
     protected User() {}  // JPA 需要
 
     public User(String username, String password) {
@@ -33,4 +43,13 @@ public class User {
     public Long getId() { return id; }
     public String getUsername() { return username; }
     public String getPassword() { return password; }
+    
+    public LocalTime getWorkStartTime() { return workStartTime; }
+    public void setWorkStartTime(LocalTime workStartTime) { this.workStartTime = workStartTime; }
+    
+    public LocalTime getWorkEndTime() { return workEndTime; }
+    public void setWorkEndTime(LocalTime workEndTime) { this.workEndTime = workEndTime; }
+
+    public Integer getMonthlyWorkTimeLimit() { return monthlyWorkTimeLimit; }
+    public void setMonthlyWorkTimeLimit(Integer monthlyWorkTimeLimit) { this.monthlyWorkTimeLimit = monthlyWorkTimeLimit; }
 }

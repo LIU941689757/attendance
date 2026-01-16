@@ -55,8 +55,31 @@ public class AuthController {
         return ResponseEntity.ok(Map.of(
                 "message", "登录成功",
                 "userId", user.getId(),
-                "username", user.getUsername()
+                "username", user.getUsername(),
+                "workStartTime", user.getWorkStartTime() != null ? user.getWorkStartTime().toString().substring(0, 5) : "09:00",
+                "workEndTime", user.getWorkEndTime() != null ? user.getWorkEndTime().toString().substring(0, 5) : "17:30",
+                "monthlyWorkTimeLimit", user.getMonthlyWorkTimeLimit() != null ? user.getMonthlyWorkTimeLimit() : 160
         ));
+    }
+
+    @PutMapping("/settings")
+    public ResponseEntity<Map<String, Object>> updateSettings(@RequestHeader("X-User-Id") Long userId, @RequestBody SettingsRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+
+        if (request.workStartTime() != null) {
+            user.setWorkStartTime(java.time.LocalTime.parse(request.workStartTime()));
+        }
+        if (request.workEndTime() != null) {
+            user.setWorkEndTime(java.time.LocalTime.parse(request.workEndTime()));
+        }
+        if (request.monthlyWorkTimeLimit() != null) {
+            user.setMonthlyWorkTimeLimit(request.monthlyWorkTimeLimit());
+        }
+
+        userRepository.save(user);
+
+        return ResponseEntity.ok(Map.of("message", "设置已更新"));
     }
 
     // 简单记录类（接收登录请求）
@@ -64,4 +87,6 @@ public class AuthController {
 
     // 简单记录类（接收请求体）
     record RegisterRequest(String username, String password) {}
+
+    record SettingsRequest(String workStartTime, String workEndTime, Integer monthlyWorkTimeLimit) {}
 }
