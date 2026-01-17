@@ -13,6 +13,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * 考勤控制器
+ * 处理打卡、补卡、请假及考勤统计
+ */
 @RestController
 @RequestMapping("/api/clock")
 @CrossOrigin(origins = "http://localhost:5173")
@@ -37,16 +41,26 @@ public class ClockController {
         this.statusService = statusService;
     }
 
+    /**
+     * 上班打卡
+     */
     @PostMapping("/in")
     public ResponseEntity<Map<String, Object>> clockIn(@RequestHeader("X-User-Id") Long userId) {
         return performPunch(userId, PunchType.IN);
     }
 
+    /**
+     * 下班打卡
+     */
     @PostMapping("/out")
     public ResponseEntity<Map<String, Object>> clockOut(@RequestHeader("X-User-Id") Long userId) {
         return performPunch(userId, PunchType.OUT);
     }
 
+    /**
+     * 补卡申请
+     * 修正指定日期的上下班时间
+     */
     @PostMapping("/correct")
     public ResponseEntity<Map<String, Object>> correct(
             @RequestHeader("X-User-Id") Long userId,
@@ -61,7 +75,7 @@ public class ClockController {
         
         LocalDate date = LocalDate.parse(dateStr);
         
-        // Fetch or Create DailyAttendance
+        // 获取或创建当日考勤记录
         DailyAttendance daily = dailyRepository.findByUserAndDate(user, date)
                 .orElseGet(() -> {
                     DailyAttendance da = new DailyAttendance();
@@ -74,7 +88,7 @@ public class ClockController {
             dailyRepository.save(daily);
         }
 
-        // Create Correction Record
+        // 创建补卡记录
         AttendanceCorrection correction = new AttendanceCorrection();
         correction.setDailyAttendance(daily);
         correction.setOriginalCheckIn(daily.getCheckIn());
@@ -82,7 +96,7 @@ public class ClockController {
         correction.setReason(reason);
         correction.setOperatorId(userId);
 
-        // Parse new times
+        // 解析新时间
         Instant newCheckIn = null;
         if (newCheckInStr != null && !newCheckInStr.isEmpty()) {
             LocalTime t = LocalTime.parse(newCheckInStr);
@@ -99,37 +113,19 @@ public class ClockController {
         correction.setNewCheckOut(newCheckOut);
         correctionRepository.save(correction);
 
-        // Update DailyAttendance
+        // 更新当日考勤
         daily.setCheckIn(newCheckIn);
         daily.setCheckOut(newCheckOut);
-        daily.setIsModified(true);
+        daily.setIsModified(true); // 标记为已修改
         daily.setCorrectionReason(reason);
 
-        // Recalculate Status
+        // 重新计算状态 (如: 正常, 迟到, 早退)
         String status = statusService.calculateStatus(user, date, newCheckIn, newCheckOut);
         
-        // Add "Corrected_" prefix to status if it's not Normal, or maybe just always?
-        // User said: "状态要变为已补卡再加上是迟到还是早退加班之类的" -> e.g. "已补卡-迟到"
-        // Let's store logic: if modified, maybe we rely on `isModified` flag in frontend, 
-        // BUT user asked for status change. 
-        // Let's prepend "Corrected" to status in DB. 
-        // Example: "Late" -> "CorrectedLate", "Normal" -> "CorrectedNormal"
-        // Or better, let's just save the raw status calculated by service, 
-        // AND relying on isModified=true.
-        // Wait, user explicitly said: "状态要变为已补卡..." 
-        // If I change status string, I need to update frontend map.
-        // Let's stick to standard status from calculation service, 
-        // BUT since `isModified` is true, frontend can display "已补卡" badge.
-        // HOWEVER, if the requirement is strict "Status must be Corrected...", 
-        // I will update the status string.
-        // Let's try to map it to a new set of statuses or just use the "isModified" flag combined with status in frontend?
-        // "状态要变为已补卡再加上是迟到还是早退..."
-        // I'll update the status to "Corrected" + status. 
-        // e.g. "CorrectedLate", "CorrectedNormal".
-        
+        // 状态加上"Corrected"前缀，便于前端区分
         daily.setStatus("Corrected" + status);
 
-        // Recalculate Work Time
+        // 重新计算工时
         if (newCheckIn != null && newCheckOut != null) {
             daily.setWorkTimeMinutes((int) ChronoUnit.MINUTES.between(newCheckIn, newCheckOut));
         } else {
@@ -144,16 +140,18 @@ public class ClockController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * 申请请假
+     * 批量处理多天请假
+     */
     @PostMapping("/leave")
     public ResponseEntity<Map<String, Object>> leave(
             @RequestHeader("X-User-Id") Long userId,
             @RequestBody Map<String, Object> payload) {
         
-        System.out.println("Received leave request. User: " + userId + ", Payload: " + payload);
-
         try {
             List<String> dates = (List<String>) payload.get("dates");
-            String type = (String) payload.get("type"); // sick, annual, etc.
+            String type = (String) payload.get("type"); // 请假类型
             String reason = (String) payload.get("reason");
             
             User user = userRepository.findById(userId)
@@ -172,6 +170,7 @@ public class ClockController {
                             return da;
                         });
                 
+                // 设置状态为请假
                 daily.setStatus("Leave");
                 daily.setCorrectionReason("请假: " + type + (reason != null && !reason.isEmpty() ? " - " + reason : ""));
                 daily.setIsModified(true);
@@ -193,6 +192,9 @@ public class ClockController {
         }
     }
 
+    /**
+     * 取消请假
+     */
     @PostMapping("/leave/cancel")
     public ResponseEntity<Map<String, Object>> cancelLeave(
             @RequestHeader("X-User-Id") Long userId,
@@ -207,15 +209,14 @@ public class ClockController {
             Optional<DailyAttendance> daOpt = dailyRepository.findByUserAndDate(user, date);
             if (daOpt.isPresent()) {
                 DailyAttendance da = daOpt.get();
-                // Only cancel if it is indeed a Leave status
+                // 只有状态为请假时才取消
                 if ("Leave".equals(da.getStatus())) {
-                    // Recalculate status based on existing punches (if any)
+                    // 重新计算原来的状态
                     String status = statusService.calculateStatus(user, date, da.getCheckIn(), da.getCheckOut());
                     da.setStatus(status);
                     da.setCorrectionReason(null);
-                    // If it was just a leave without punches, isModified should probably be false now?
-                    // Or keep it true if it was corrected before?
-                    // Let's set it to false if checkIn/Out are null, assuming it returns to default state.
+                    
+                    // 如果没有打卡记录，重置修改标记
                     if (da.getCheckIn() == null && da.getCheckOut() == null) {
                         da.setIsModified(false);
                     }
@@ -235,6 +236,10 @@ public class ClockController {
         }
     }
 
+    /**
+     * 获取首页数据
+     * 包括今日打卡、最近历史、连续出勤天数、本周状态等
+     */
     @GetMapping("/home")
     public ResponseEntity<Map<String, Object>> getHomeSummary(@RequestHeader("X-User-Id") Long userId) {
         User user = userRepository.findById(userId)
@@ -267,6 +272,10 @@ public class ClockController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * 获取月度考勤历史
+     * 返回指定月份每天的考勤详情
+     */
     @GetMapping("/history")
     public ResponseEntity<List<Map<String, Object>>> getMonthlyHistory(
             @RequestHeader("X-User-Id") Long userId,
@@ -289,7 +298,7 @@ public class ClockController {
         LocalDate startOfMonth = yearMonth.atDay(1);
         LocalDate endOfMonth = yearMonth.atEndOfMonth();
 
-        // Query DailyAttendanceRepository
+        // 查询当月所有记录
         List<DailyAttendance> daList = dailyRepository.findByUserIdAndDateBetween(userId, startOfMonth, endOfMonth);
         Map<LocalDate, DailyAttendance> daMap = daList.stream()
                 .collect(Collectors.toMap(DailyAttendance::getDate, da -> da));
@@ -298,6 +307,7 @@ public class ClockController {
         DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
+        // 遍历每一天，填补缺失记录
         for (LocalDate date = startOfMonth; !date.isAfter(endOfMonth); date = date.plusDays(1)) {
             DailyAttendance da = daMap.get(date);
             
@@ -313,7 +323,7 @@ public class ClockController {
                 item.put("correctionReason", da.getCorrectionReason());
                 item.put("workTimeMinutes", da.getWorkTimeMinutes());
             } else {
-                // If no record, calculate what it should be
+                // 无记录时，计算应有状态（如缺卡或休息）
                 String status = statusService.calculateStatus(user, date, null, null);
                 item.put("checkIn", null);
                 item.put("checkOut", null);
@@ -330,15 +340,19 @@ public class ClockController {
         return ResponseEntity.ok(historyList);
     }
 
+    /**
+     * 执行打卡逻辑
+     * 记录原始打卡数据并更新当日考勤
+     */
     private ResponseEntity<Map<String, Object>> performPunch(Long userId, PunchType type) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在: " + userId));
 
-        // 1. Save Raw Record
+        // 1. 保存原始打卡记录
         AttendanceRecord record = new AttendanceRecord(user, type);
         recordRepository.save(record);
         
-        // 2. Upsert DailyAttendance
+        // 2. 获取或创建当日考勤
         LocalDate today = LocalDate.now(zone);
         DailyAttendance daily = dailyRepository.findByUserAndDate(user, today)
                 .orElseGet(() -> {
@@ -349,20 +363,20 @@ public class ClockController {
                 });
 
         if (type == PunchType.IN) {
-            // First punch logic
+            // 上班打卡：只记录最早的一次
             if (daily.getCheckIn() == null) {
                 daily.setCheckIn(record.getTimestamp());
             }
         } else {
-            // Last punch logic
+            // 下班打卡：总是更新为最新一次
             daily.setCheckOut(record.getTimestamp());
         }
 
-        // Recalculate Status
+        // 3. 重新计算状态
         String status = statusService.calculateStatus(user, today, daily.getCheckIn(), daily.getCheckOut());
         daily.setStatus(status);
 
-        // Calculate WorkTime
+        // 4. 计算工时
         if (daily.getCheckIn() != null && daily.getCheckOut() != null) {
              long mins = ChronoUnit.MINUTES.between(daily.getCheckIn(), daily.getCheckOut());
              daily.setWorkTimeMinutes((int) mins);
@@ -379,8 +393,9 @@ public class ClockController {
         return ResponseEntity.ok(response);
     }
 
-    // --- Helpers ---
+    // --- 辅助方法 ---
 
+    // 构建今日概览
     private Map<String, Object> buildTodaySummary(User user, LocalDate day) {
         Optional<DailyAttendance> daOpt = dailyRepository.findByUserAndDate(user, day);
         
@@ -403,35 +418,22 @@ public class ClockController {
         return todaySummary;
     }
 
+    // 构建最近历史记录
     private List<Map<String, Object>> buildRecentHistory(User user, LocalDate today, int days) {
         List<Map<String, Object>> history = new ArrayList<>();
         DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
         
         LocalDate startDay = today.minusDays(days);
-        // Change: include today so we don't miss recent records if timezone logic is tricky, 
-        // but typically "history" means past. 
-        // User says "16th (yesterday)" is missing.
-        // Let's verify the query range: findByUserIdAndDateBetween(id, startDay, today.minusDays(1))
-        // If today is 17th, minusDays(1) is 16th.
-        // findByUserIdAndDateBetween is typically "inclusive" for start but depends on implementation for end?
-        // Spring Data JPA 'Between' is inclusive for both boundaries.
-        // So 16th should be included.
-        
-        // Let's debug by printing the range
-        // System.out.println("History range: " + startDay + " to " + today.minusDays(1));
-
+        // 查询最近几天的记录
         List<DailyAttendance> das = dailyRepository.findByUserIdAndDateBetween(user.getId(), startDay, today.minusDays(1));
         
-        // Sort das by date descending to make sure we process them correctly if we were just iterating, 
-        // but here we use a map.
         Map<LocalDate, DailyAttendance> daMap = das.stream().collect(Collectors.toMap(DailyAttendance::getDate, d -> d));
 
-        // Loop from yesterday (1) back to (days) ago
+        // 倒序遍历（从昨天往前）
         for (int i = 1; i <= days; i++) {
             LocalDate day = today.minusDays(i);
             DailyAttendance da = daMap.get(day);
             
-            // Only add if there is a record
             if (da != null) {
                 Map<String, Object> item = new HashMap<>();
                 item.put("date", day.toString());
@@ -447,7 +449,7 @@ public class ClockController {
                 String status = da.getStatus();
                 item.put("status", status);
                 
-                // Map frontend status fields
+                // 转换状态给前端显示
                 item.put("checkInStatus", status.contains("Late") ? "late" : "normal");
                 item.put("checkOutStatus", status.contains("Early") ? "early" : (status.contains("Overtime") ? "overtime" : "normal"));
 
@@ -457,6 +459,7 @@ public class ClockController {
         return history;
     }
 
+    // 计算连续出勤天数
     private int calculateWorkStreak(User user, LocalDate today) {
         int streak = 0;
         LocalDate cursor = today;
@@ -466,6 +469,7 @@ public class ClockController {
              boolean present = da.isPresent() && da.get().getCheckIn() != null;
              
              if (!present) {
+                 // 如果是今天且还没打卡，不中断连续计算，继续往前看
                  if (cursor.equals(today)) {
                      cursor = cursor.minusDays(1);
                      continue;
@@ -478,6 +482,7 @@ public class ClockController {
         return streak;
     }
 
+    // 构建周视图状态
     private List<Map<String, Object>> buildWeeklyStatus(User user, LocalDate today) {
         List<Map<String, Object>> weekly = new ArrayList<>();
         int dayOfWeek = today.getDayOfWeek().getValue(); 
@@ -512,6 +517,7 @@ public class ClockController {
         return weekly;
     }
 
+    // 计算月度概览（工时等）
     private Map<String, Object> calculateMonthlyOverview(User user, LocalDate today) {
         YearMonth currentMonth = YearMonth.from(today);
         LocalDate startOfMonth = currentMonth.atDay(1);
@@ -521,11 +527,8 @@ public class ClockController {
                 .mapToLong(r -> r.getWorkTimeMinutes() != null ? r.getWorkTimeMinutes() : 0)
                 .sum();
         
-        long daysPresent = records.stream().filter(r -> r.getCheckIn() != null).count();
-        
-        // Simplified overview
         Map<String, Object> map = new HashMap<>();
-        map.put("attendanceRate", 0.0); // Placeholder to avoid complexity
+        map.put("attendanceRate", 0.0); // 暂未实现复杂计算
         map.put("punctualityRate", 0.0);
         map.put("totalWorkedMinutes", totalMinutes);
         return map;
