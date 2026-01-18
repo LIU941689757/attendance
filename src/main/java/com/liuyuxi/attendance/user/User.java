@@ -4,6 +4,10 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+/**
+ * 用户实体
+ * 存储用户基础信息及考勤偏好设置
+ */
 @Entity
 @Table(name = "users")
 public class User {
@@ -16,18 +20,27 @@ public class User {
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
-    @Column(nullable = false, length = 100)  // 新加：明文密码
+    @Column(nullable = false, length = 100)  // 演示目的：明文密码
     private String password;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * 规定上班时间 (如 09:00)
+     */
     @Column(name = "work_start_time")
     private LocalTime workStartTime;
 
+    /**
+     * 规定下班时间 (如 17:30)
+     */
     @Column(name = "work_end_time")
     private LocalTime workEndTime;
 
+    /**
+     * 月度工时目标 (小时)
+     */
     @Column(name = "monthly_work_time_limit")
     private Integer monthlyWorkTimeLimit;
 
@@ -35,13 +48,16 @@ public class User {
 
     public User(String username, String password) {
         this.username = username;
-        this.password = password;  // 明文存
+        this.password = password;
         this.createdAt = LocalDateTime.now();
     }
 
-    // getter
+    // --- Getters and Setters ---
+    
     public Long getId() { return id; }
+    
     public String getUsername() { return username; }
+    
     public String getPassword() { return password; }
     
     public LocalTime getWorkStartTime() { return workStartTime; }

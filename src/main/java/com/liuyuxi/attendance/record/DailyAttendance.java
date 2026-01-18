@@ -5,6 +5,11 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDate;
 
+/**
+ * 每日考勤汇总实体
+ * 按"人+天"维度聚合打卡记录，用于展示和统计
+ * 包含当天的最早签到、最晚签退、工作时长和最终状态
+ */
 @Entity
 @Table(name = "daily_attendance")
 public class DailyAttendance {
@@ -17,13 +22,42 @@ public class DailyAttendance {
     @JoinColumn(name = "user_id")
     private User user;
 
+    /**
+     * 考勤日期
+     */
     private LocalDate date;
+
+    /**
+     * 最早签到时间 (UTC)
+     */
     private Instant checkIn;
+
+    /**
+     * 最晚签退时间 (UTC)
+     */
     private Instant checkOut;
+
+    /**
+     * 考勤状态 (Normal, Late, Early, Absent, etc.)
+     */
     private String status;
+
+    /**
+     * 当日工时 (分钟)
+     */
     private Integer workTimeMinutes;
+
+    /**
+     * 是否被修正过 (补卡/人工修改)
+     */
     private Boolean isModified;
+
+    /**
+     * 修正原因 / 请假原因
+     */
     private String correctionReason;
+
+    // --- Getters and Setters ---
 
     public Long getId() {
         return id;

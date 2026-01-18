@@ -1,6 +1,17 @@
 package com.liuyuxi.attendance.record;
 
+/**
+ * 打卡类型枚举
+ */
 public enum PunchType {
-    IN,   // 上班打卡
-    OUT   // 下班打卡
+    
+    /**
+     * 上班打卡
+     */
+    IN,   
+
+    /**
+     * 下班打卡
+     */
+    OUT   
 }

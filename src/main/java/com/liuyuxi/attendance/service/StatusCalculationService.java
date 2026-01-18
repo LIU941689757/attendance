@@ -6,6 +6,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.*;
 
+/**
+ * 考勤状态计算服务
+ * 负责根据打卡时间、节假日及用户配置判定每日考勤状态
+ */
 @Service
 public class StatusCalculationService {
 
@@ -16,29 +20,38 @@ public class StatusCalculationService {
         this.holidayRepository = holidayRepository;
     }
 
+    /**
+     * 计算考勤状态
+     * @param user 用户信息（包含工作时间配置）
+     * @param date 考勤日期
+     * @param checkIn 上班打卡时间
+     * @param checkOut 下班打卡时间
+     * @return 状态字符串 (Normal/Late/Early/Absent/Holiday/...)
+     */
     public String calculateStatus(User user, LocalDate date, Instant checkIn, Instant checkOut) {
-        // 1. Check if it is a holiday or weekend
+        // 1. 检查是否为周末或节假日
         boolean isWeekend = date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
         boolean isHoliday = holidayRepository.existsById(date);
         boolean isRestDay = isWeekend || isHoliday;
 
-        // If it's a rest day
+        // 如果是休息日
         if (isRestDay) {
             if (checkIn != null || checkOut != null) {
-                return "HolidayWork"; 
+                return "HolidayWork"; // 节假日加班
             }
-            return "Holiday"; // Rest day and no work
+            return "Holiday"; // 正常休息
         }
 
-        // Work day
+        // 工作日逻辑
         if (checkIn == null && checkOut == null) {
-            return "Absent"; // 缺卡 (完全没记录)
+            return "Absent"; // 缺勤 (完全没打卡)
         }
         
         if (checkIn == null || checkOut == null) {
-            return "Missing"; // 缺卡 (缺一)
+            return "Missing"; // 缺卡 (有一次打卡记录缺失)
         }
 
+        // 获取用户设定的工作时间阈值 (默认 09:00 - 17:30)
         LocalTime startThreshold = user.getWorkStartTime() != null ? user.getWorkStartTime() : LocalTime.of(9, 0);
         LocalTime endThreshold = user.getWorkEndTime() != null ? user.getWorkEndTime() : LocalTime.of(17, 30);
 
@@ -49,33 +62,23 @@ public class StatusCalculationService {
         LocalTime inTime = checkIn.atZone(zone).toLocalTime();
         LocalTime outTime = checkOut.atZone(zone).toLocalTime();
 
-        // Check In - Late Logic
+        // 判定迟到
         if (inTime.isAfter(startThreshold)) {
             isLate = true;
         }
 
-        // Check Out - Early Logic
+        // 判定早退
         if (outTime.isBefore(endThreshold)) {
             isEarly = true;
         }
         
-        // Check Out - Overtime Logic (End + 15 mins)
+        // 判定加班 (下班时间晚于规定时间15分钟以上)
         if (outTime.isAfter(endThreshold.plusMinutes(15))) {
             isOvertime = true;
         }
 
-        // Priority: Missing > Late > Early > Overtime > Normal
-        // However, user said "if ... > 15min then Overtime". But usually Late/Early are negative.
-        // Let's return the most severe negative status first, or Overtime if it's the dominant feature?
-        // If someone is Late AND Overtime, maybe they made up for it?
-        // Let's stick to single status for now based on severity.
-        // Or if user wants to see "Overtime", maybe it has priority if not Early?
-        // Let's assume:
-        // 1. If Early -> Early (Negative)
-        // 2. If Late -> Late (Negative)
-        // 3. If Overtime -> Overtime (Positive/Extra)
-        // 4. Normal
-        
+        // 优先级判定: 早退 > 迟到 > 加班 > 正常
+        // 早退和迟到属于负面状态，优先显示
         if (isEarly) return "Early";
         if (isLate) return "Late";
         if (isOvertime) return "Overtime";

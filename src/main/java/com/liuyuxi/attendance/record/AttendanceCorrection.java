@@ -3,6 +3,10 @@ package com.liuyuxi.attendance.record;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * 考勤补卡记录实体
+ * 记录用户对考勤数据的修改申请和结果，用于追踪变更历史
+ */
 @Entity
 @Table(name = "attendance_corrections")
 public class AttendanceCorrection {
@@ -11,16 +15,44 @@ public class AttendanceCorrection {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * 关联的每日考勤记录
+     */
     @ManyToOne
     @JoinColumn(name = "daily_attendance_id")
     private DailyAttendance dailyAttendance;
 
+    /**
+     * 修改前的签到时间
+     */
     private Instant originalCheckIn;
+    
+    /**
+     * 修改后的签到时间
+     */
     private Instant newCheckIn;
+    
+    /**
+     * 修改前的签退时间
+     */
     private Instant originalCheckOut;
+    
+    /**
+     * 修改后的签退时间
+     */
     private Instant newCheckOut;
+    
+    /**
+     * 修改/补卡原因
+     */
     private String reason;
+    
+    /**
+     * 操作人ID (通常是用户自己或管理员)
+     */
     private Long operatorId;
+
+    // --- Getters and Setters ---
 
     public Long getId() {
         return id;

@@ -4,8 +4,12 @@ import com.liuyuxi.attendance.user.User;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * 原始打卡记录实体
+ * 记录每一次打卡操作的流水，不可篡改，作为审计依据
+ */
 @Entity
-@Table(name = "attendance_records")  // 表名用复数，清晰
+@Table(name = "attendance_records")
 public class AttendanceRecord {
 
     @Id
@@ -13,19 +17,29 @@ public class AttendanceRecord {
     @SequenceGenerator(name = "record_seq", sequenceName = "record_seq", allocationSize = 1)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)  // 多条记录属于一个用户
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    /**
+     * 打卡时间戳 (UTC)
+     * 使用服务器时间，防止客户端作弊
+     */
     @Column(nullable = false)
-    private Instant timestamp;  // 用 Instant 存 UTC 时间，避免时区坑
+    private Instant timestamp;
 
+    /**
+     * 打卡类型 (IN/OUT)
+     */
     @Column(nullable = false, length = 10)
-    @Enumerated(EnumType.STRING)  // 存字符串，便于阅读
-    private PunchType type;  // IN 或 OUT
+    @Enumerated(EnumType.STRING)
+    private PunchType type;
 
+    /**
+     * 打卡来源 (WEB/MOBILE)
+     */
     @Column(length = 20)
-    private String source = "WEB";  // 打卡来源，后续可扩展 MOBILE/API
+    private String source = "WEB";
 
     protected AttendanceRecord() {  // JPA 需要无参构造
     }
@@ -33,11 +47,12 @@ public class AttendanceRecord {
     public AttendanceRecord(User user, PunchType type) {
         this.user = user;
         this.type = type;
-        this.timestamp = Instant.now();
+        this.timestamp = Instant.now(); // 强制使用当前服务器时间
         this.source = "WEB";
     }
 
-    // getter（JPA 和后续使用需要）
+    // --- Getters ---
+    
     public Long getId() { return id; }
     public User getUser() { return user; }
     public Instant getTimestamp() { return timestamp; }
