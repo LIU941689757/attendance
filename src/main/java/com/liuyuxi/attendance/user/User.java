@@ -1,12 +1,13 @@
 package com.liuyuxi.attendance.user;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
- * 用户实体
- * 存储用户基础信息及考勤偏好设置
+ * 20250501  用户实体
+ * 20250501  存储用户基础信息及考勤偏好设置
  */
 @Entity
 @Table(name = "users")
@@ -20,31 +21,38 @@ public class User {
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
-    @Column(nullable = false, length = 100)  // 演示目的：明文密码
+    @Column(nullable = false, length = 100)  // 20250501  演示目的：明文密码
+    @JsonIgnore
     private String password;
+
+    /**
+     * 20250501  用户角色 (USER/ADMIN)
+     */
+    @Column(nullable = false, length = 20)
+    private String role = "USER";
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     /**
-     * 规定上班时间 (如 09:00)
+     * 20250501  规定上班时间 (如 09:00)
      */
     @Column(name = "work_start_time")
     private LocalTime workStartTime;
 
     /**
-     * 规定下班时间 (如 17:30)
+     * 20250501  规定下班时间 (如 17:30)
      */
     @Column(name = "work_end_time")
     private LocalTime workEndTime;
 
     /**
-     * 月度工时目标 (小时)
+     * 20250501  月度工时目标 (小时)
      */
     @Column(name = "monthly_work_time_limit")
     private Integer monthlyWorkTimeLimit;
 
-    protected User() {}  // JPA 需要
+    protected User() {}  // 20250501  JPA 需要
 
     public User(String username, String password) {
         this.username = username;
@@ -52,13 +60,17 @@ public class User {
         this.createdAt = LocalDateTime.now();
     }
 
-    // --- Getters and Setters ---
+    // --- Getter 和 Setter 方法 ---
     
     public Long getId() { return id; }
     
     public String getUsername() { return username; }
     
     public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+    
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
     
     public LocalTime getWorkStartTime() { return workStartTime; }
     public void setWorkStartTime(LocalTime workStartTime) { this.workStartTime = workStartTime; }

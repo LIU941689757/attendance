@@ -10,8 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 全局配置控制器
- * 提供系统级公共信息，如版本号、系统公告等
+ * 20250502  全局配置控制器
+ * 20250502  提供系统级公共信息，如版本号、系统公告等
  */
 @RestController
 @RequestMapping("/api/config")
@@ -25,14 +25,16 @@ public class ConfigController {
     }
 
     /**
-     * 获取系统版本号
-     * 从数据库加载版本配置，确保前后端显示一致
+     * 20250502  获取系统版本号
+     * 20250502  从数据库加载版本配置，确保前后端显示一致
+     * 
+     * @return 20250502  包含版本号的响应实体
      */
     @GetMapping("/version")
     public ResponseEntity<Map<String, String>> getVersion() {
         String version = configRepository.findById("app_version")
                 .map(SystemConfig::getConfigValue)
-                .orElse("1.0.0.0"); // 默认回退版本
+                .orElse("1.0.0.0"); // 20250502  默认回退版本
         
         Map<String, String> response = new HashMap<>();
         response.put("version", version);

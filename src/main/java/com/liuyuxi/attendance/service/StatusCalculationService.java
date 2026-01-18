@@ -7,8 +7,8 @@ import org.springframework.stereotype.Service;
 import java.time.*;
 
 /**
- * 考勤状态计算服务
- * 负责根据打卡时间、节假日及用户配置判定每日考勤状态
+ * 20250610  考勤状态计算服务
+ * 20250610  负责根据打卡时间、节假日及用户配置判定每日考勤状态
  */
 @Service
 public class StatusCalculationService {
@@ -21,37 +21,38 @@ public class StatusCalculationService {
     }
 
     /**
-     * 计算考勤状态
-     * @param user 用户信息（包含工作时间配置）
-     * @param date 考勤日期
-     * @param checkIn 上班打卡时间
-     * @param checkOut 下班打卡时间
-     * @return 状态字符串 (Normal/Late/Early/Absent/Holiday/...)
+     * 20250610  计算考勤状态
+     * 
+     * @param user     20250610  用户信息（包含工作时间配置）
+     * @param date     20250610  考勤日期
+     * @param checkIn  20250610  上班打卡时间
+     * @param checkOut 20250610  下班打卡时间
+     * @return         20250610  状态字符串 (Normal/Late/Early/Absent/Holiday/...)
      */
     public String calculateStatus(User user, LocalDate date, Instant checkIn, Instant checkOut) {
-        // 1. 检查是否为周末或节假日
+        // 20250610  1. 检查是否为周末或节假日
         boolean isWeekend = date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
         boolean isHoliday = holidayRepository.existsById(date);
         boolean isRestDay = isWeekend || isHoliday;
 
-        // 如果是休息日
+        // 20250610  如果是休息日
         if (isRestDay) {
             if (checkIn != null || checkOut != null) {
-                return "HolidayWork"; // 节假日加班
+                return "HolidayWork"; // 20250610  节假日加班
             }
-            return "Holiday"; // 正常休息
+            return "Holiday"; // 20250610  正常休息
         }
 
-        // 工作日逻辑
+        // 20250610  工作日逻辑
         if (checkIn == null && checkOut == null) {
-            return "Absent"; // 缺勤 (完全没打卡)
+            return "Absent"; // 20250610  缺勤 (完全没打卡)
         }
         
         if (checkIn == null || checkOut == null) {
-            return "Missing"; // 缺卡 (有一次打卡记录缺失)
+            return "Missing"; // 20250610  缺卡 (有一次打卡记录缺失)
         }
 
-        // 获取用户设定的工作时间阈值 (默认 09:00 - 17:30)
+        // 20250610  获取用户设定的工作时间阈值 (默认 09:00 - 17:30)
         LocalTime startThreshold = user.getWorkStartTime() != null ? user.getWorkStartTime() : LocalTime.of(9, 0);
         LocalTime endThreshold = user.getWorkEndTime() != null ? user.getWorkEndTime() : LocalTime.of(17, 30);
 
@@ -62,23 +63,23 @@ public class StatusCalculationService {
         LocalTime inTime = checkIn.atZone(zone).toLocalTime();
         LocalTime outTime = checkOut.atZone(zone).toLocalTime();
 
-        // 判定迟到
+        // 20250610  判定迟到
         if (inTime.isAfter(startThreshold)) {
             isLate = true;
         }
 
-        // 判定早退
+        // 20250610  判定早退
         if (outTime.isBefore(endThreshold)) {
             isEarly = true;
         }
         
-        // 判定加班 (下班时间晚于规定时间15分钟以上)
+        // 20250610  判定加班 (下班时间晚于规定时间15分钟以上)
         if (outTime.isAfter(endThreshold.plusMinutes(15))) {
             isOvertime = true;
         }
 
-        // 优先级判定: 早退 > 迟到 > 加班 > 正常
-        // 早退和迟到属于负面状态，优先显示
+        // 20250610  优先级判定: 早退 > 迟到 > 加班 > 正常
+        // 20250610  早退和迟到属于负面状态，优先显示
         if (isEarly) return "Early";
         if (isLate) return "Late";
         if (isOvertime) return "Overtime";

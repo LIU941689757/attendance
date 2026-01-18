@@ -5,8 +5,8 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 /**
- * 原始打卡记录实体
- * 记录每一次打卡操作的流水，不可篡改，作为审计依据
+ * 20250505  原始打卡记录实体
+ * 20250505  记录每一次打卡操作的流水，不可篡改，作为审计依据
  */
 @Entity
 @Table(name = "attendance_records")
@@ -22,36 +22,36 @@ public class AttendanceRecord {
     private User user;
 
     /**
-     * 打卡时间戳 (UTC)
-     * 使用服务器时间，防止客户端作弊
+     * 20250505  打卡时间戳 (UTC)
+     * 20250505  使用服务器时间，防止客户端作弊
      */
     @Column(nullable = false)
     private Instant timestamp;
 
     /**
-     * 打卡类型 (IN/OUT)
+     * 20250505  打卡类型 (IN/OUT)
      */
     @Column(nullable = false, length = 10)
     @Enumerated(EnumType.STRING)
     private PunchType type;
 
     /**
-     * 打卡来源 (WEB/MOBILE)
+     * 20250505  打卡来源 (WEB/MOBILE)
      */
     @Column(length = 20)
     private String source = "WEB";
 
-    protected AttendanceRecord() {  // JPA 需要无参构造
+    protected AttendanceRecord() {  // 20250505  JPA 需要无参构造
     }
 
     public AttendanceRecord(User user, PunchType type) {
         this.user = user;
         this.type = type;
-        this.timestamp = Instant.now(); // 强制使用当前服务器时间
+        this.timestamp = Instant.now(); // 20250505  强制使用当前服务器时间
         this.source = "WEB";
     }
 
-    // --- Getters ---
+    // --- Getter 和 Setter 方法 ---
     
     public Long getId() { return id; }
     public User getUser() { return user; }

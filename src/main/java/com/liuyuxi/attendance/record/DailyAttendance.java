@@ -6,9 +6,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * 每日考勤汇总实体
- * 按"人+天"维度聚合打卡记录，用于展示和统计
- * 包含当天的最早签到、最晚签退、工作时长和最终状态
+ * 20250510  每日考勤汇总实体
+ * 20250510  按"人+天"维度聚合打卡记录，用于展示和统计
+ * 20250510  包含当天的最早签到、最晚签退、工作时长和最终状态
  */
 @Entity
 @Table(name = "daily_attendance")
@@ -23,41 +23,41 @@ public class DailyAttendance {
     private User user;
 
     /**
-     * 考勤日期
+     * 20250510  考勤日期
      */
     private LocalDate date;
 
     /**
-     * 最早签到时间 (UTC)
+     * 20250510  最早签到时间 (UTC)
      */
     private Instant checkIn;
 
     /**
-     * 最晚签退时间 (UTC)
+     * 20250510  最晚签退时间 (UTC)
      */
     private Instant checkOut;
 
     /**
-     * 考勤状态 (Normal, Late, Early, Absent, etc.)
+     * 20250510  考勤状态 (Normal, Late, Early, Absent, etc.)
      */
     private String status;
 
     /**
-     * 当日工时 (分钟)
+     * 20250510  当日工时 (分钟)
      */
     private Integer workTimeMinutes;
 
     /**
-     * 是否被修正过 (补卡/人工修改)
+     * 20250510  是否被修正过 (补卡/人工修改)
      */
     private Boolean isModified;
 
     /**
-     * 修正原因 / 请假原因
+     * 20250510  修正原因 / 请假原因
      */
     private String correctionReason;
 
-    // --- Getters and Setters ---
+    // --- Getter 和 Setter 方法 ---
 
     public Long getId() {
         return id;
