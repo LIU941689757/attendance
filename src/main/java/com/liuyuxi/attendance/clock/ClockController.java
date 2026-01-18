@@ -369,6 +369,10 @@ public class ClockController {
             }
         } else {
             // 下班打卡：总是更新为最新一次
+            // 如果已有下班记录，再次打卡标记为已修正
+            if (daily.getCheckOut() != null) {
+                daily.setIsModified(true);
+            }
             daily.setCheckOut(record.getTimestamp());
         }
 
@@ -402,18 +406,21 @@ public class ClockController {
         Instant firstIn = null;
         Instant lastOut = null;
         long workedMinutes = 0;
+        boolean isModified = false;
 
         if (daOpt.isPresent()) {
             DailyAttendance da = daOpt.get();
             firstIn = da.getCheckIn();
             lastOut = da.getCheckOut();
             workedMinutes = da.getWorkTimeMinutes() != null ? da.getWorkTimeMinutes() : 0;
+            isModified = Boolean.TRUE.equals(da.getIsModified());
         }
 
         Map<String, Object> todaySummary = new HashMap<>();
         todaySummary.put("firstIn", firstIn);
         todaySummary.put("lastOut", lastOut);
         todaySummary.put("workedMinutes", workedMinutes);
+        todaySummary.put("isModified", isModified);
 
         return todaySummary;
     }
