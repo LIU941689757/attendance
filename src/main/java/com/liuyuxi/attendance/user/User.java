@@ -52,6 +52,12 @@ public class User {
     @Column(name = "monthly_work_time_limit")
     private Integer monthlyWorkTimeLimit;
 
+    @Column(name = "rest_start_time")
+    private LocalTime restStartTime;
+
+    @Column(name = "rest_end_time")
+    private LocalTime restEndTime;
+
     protected User() {}  // 20250501  JPA 需要
 
     public User(String username, String password) {
@@ -80,4 +86,10 @@ public class User {
 
     public Integer getMonthlyWorkTimeLimit() { return monthlyWorkTimeLimit; }
     public void setMonthlyWorkTimeLimit(Integer monthlyWorkTimeLimit) { this.monthlyWorkTimeLimit = monthlyWorkTimeLimit; }
+
+    public LocalTime getRestStartTime() { return restStartTime; }
+    public void setRestStartTime(LocalTime restStartTime) { this.restStartTime = restStartTime; }
+
+    public LocalTime getRestEndTime() { return restEndTime; }
+    public void setRestEndTime(LocalTime restEndTime) { this.restEndTime = restEndTime; }
 }

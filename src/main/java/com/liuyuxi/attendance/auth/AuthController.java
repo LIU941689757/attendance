@@ -113,11 +113,19 @@ public class AuthController {
         if (request.monthlyWorkTimeLimit() != null) {
             user.setMonthlyWorkTimeLimit(request.monthlyWorkTimeLimit());
         }
+        if (request.restStartTime() != null) {
+            user.setRestStartTime(java.time.LocalTime.parse(request.restStartTime()));
+        }
+        if (request.restEndTime() != null) {
+            user.setRestEndTime(java.time.LocalTime.parse(request.restEndTime()));
+        }
 
         userRepository.save(user);
 
         return ResponseEntity.ok(Map.of("message", "设置已更新"));
     }
+
+    // removed forgot/reset password endpoints
 
     // 20250515  请求体定义：登录
     record LoginRequest(String username, String password) {}
@@ -126,7 +134,7 @@ public class AuthController {
     record RegisterRequest(String username, String password) {}
 
     // 20250515  请求体定义：设置更新
-    record SettingsRequest(String workStartTime, String workEndTime, Integer monthlyWorkTimeLimit) {}
+    record SettingsRequest(String workStartTime, String workEndTime, Integer monthlyWorkTimeLimit, String restStartTime, String restEndTime) {}
 
     // 20250515  请求体定义：修改密码
     record ChangePasswordRequest(String oldPassword, String newPassword) {}

@@ -1,5 +1,7 @@
 package com.liuyuxi.attendance;
 
+import com.liuyuxi.attendance.calendar.JapanHoliday;
+import com.liuyuxi.attendance.calendar.JapanHolidayRepository;
 import com.liuyuxi.attendance.config.SystemConfig;
 import com.liuyuxi.attendance.config.SystemConfigRepository;
 import com.liuyuxi.attendance.record.DailyAttendance;
@@ -11,6 +13,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.*;
+import java.util.Arrays;
 import java.util.Random;
 
 /**
@@ -26,12 +29,14 @@ public class DataInitializer {
      * @param userRepository            20260118  用户数据仓库
      * @param configRepository          20260118  系统配置仓库
      * @param dailyAttendanceRepository 20260118  每日考勤仓库
+     * @param holidayRepository         20260118  节假日仓库
      * @return                          20260118  CommandLineRunner 启动执行逻辑
      */
     @Bean
     public CommandLineRunner initData(UserRepository userRepository, 
                                     SystemConfigRepository configRepository,
-                                    DailyAttendanceRepository dailyAttendanceRepository) {
+                                    DailyAttendanceRepository dailyAttendanceRepository,
+                                    JapanHolidayRepository holidayRepository) {
         return args -> {
             // 20260118  1. 初始化管理员账号 (如果不存在)
             // 20260118  默认账号: admin / 123456
@@ -47,7 +52,10 @@ public class DataInitializer {
             configRepository.findById("app_version")
                     .orElseGet(() -> configRepository.save(new SystemConfig("app_version", "1.0.26.0")));
 
-            // 20260118  3. 生成模拟用户和考勤数据 (如果只有admin用户)
+            // 20260118  3. 初始化节假日数据 (如果 2026 年没有数据)
+            initHolidays(holidayRepository);
+
+            // 20260118  4. 生成模拟用户和考勤数据 (如果只有admin用户)
             if (userRepository.count() <= 1) {
                 System.out.println("=== 正在生成 10 个模拟用户及考勤记录 ===");
                 generateMockData(userRepository, dailyAttendanceRepository);
@@ -56,6 +64,36 @@ public class DataInitializer {
             System.out.println("=== 系统初始化完成 ===");
             System.out.println("测试账号: admin (ID: " + admin.getId() + ")");
         };
+    }
+
+    /**
+     * 20260118  初始化 2026 年节假日
+     * @param holidayRepository 20260118 节假日仓库
+     */
+    private void initHolidays(JapanHolidayRepository holidayRepository) {
+        LocalDate checkDate = LocalDate.of(2026, 1, 1);
+        if (!holidayRepository.existsById(checkDate)) {
+            System.out.println("=== 正在初始化 2026 年节假日数据 ===");
+            holidayRepository.saveAll(Arrays.asList(
+                new JapanHoliday(LocalDate.of(2026, 1, 1), "元日"),
+                new JapanHoliday(LocalDate.of(2026, 1, 12), "成人の日"),
+                new JapanHoliday(LocalDate.of(2026, 2, 11), "建国記念の日"),
+                new JapanHoliday(LocalDate.of(2026, 2, 23), "天皇誕生日"),
+                new JapanHoliday(LocalDate.of(2026, 3, 21), "春分の日"),
+                new JapanHoliday(LocalDate.of(2026, 4, 29), "昭和の日"),
+                new JapanHoliday(LocalDate.of(2026, 5, 3), "憲法記念日"),
+                new JapanHoliday(LocalDate.of(2026, 5, 4), "みどりの日"),
+                new JapanHoliday(LocalDate.of(2026, 5, 5), "こどもの日"),
+                new JapanHoliday(LocalDate.of(2026, 7, 20), "海の日"),
+                new JapanHoliday(LocalDate.of(2026, 8, 11), "山の日"),
+                new JapanHoliday(LocalDate.of(2026, 9, 21), "敬老の日"),
+                new JapanHoliday(LocalDate.of(2026, 9, 22), "国民の休日"),
+                new JapanHoliday(LocalDate.of(2026, 9, 23), "秋分の日"),
+                new JapanHoliday(LocalDate.of(2026, 10, 12), "スポーツの日"),
+                new JapanHoliday(LocalDate.of(2026, 11, 3), "文化の日"),
+                new JapanHoliday(LocalDate.of(2026, 11, 23), "勤労感謝の日")
+            ));
+        }
     }
 
     /**

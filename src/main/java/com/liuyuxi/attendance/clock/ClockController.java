@@ -145,7 +145,8 @@ public class ClockController {
 
         // 20251101  重新计算工时
         if (newCheckIn != null && newCheckOut != null) {
-            daily.setWorkTimeMinutes((int) ChronoUnit.MINUTES.between(newCheckIn, newCheckOut));
+            int mins = computeWorkedMinutes(user, date, newCheckIn, newCheckOut);
+            daily.setWorkTimeMinutes(mins);
         } else {
             daily.setWorkTimeMinutes(0);
         }
@@ -491,8 +492,8 @@ public class ClockController {
 
         // 20251101  4. 计算工时
         if (daily.getCheckIn() != null && daily.getCheckOut() != null) {
-             long mins = ChronoUnit.MINUTES.between(daily.getCheckIn(), daily.getCheckOut());
-             daily.setWorkTimeMinutes((int) mins);
+             int mins = computeWorkedMinutes(user, today, daily.getCheckIn(), daily.getCheckOut());
+             daily.setWorkTimeMinutes(mins);
         }
 
         dailyRepository.save(daily);
@@ -581,11 +582,20 @@ public class ClockController {
         LocalDate cursor = today;
         
         while (true) {
+             // 20251101  简化处理节假日：如果是周末则直接跳过，不算中断也不算增加
+             // 20251101  TODO: 实际应查询 Holiday 表
+             if (cursor.getDayOfWeek().getValue() > 5) {
+                 cursor = cursor.minusDays(1);
+                 continue;
+             }
+
              Optional<DailyAttendance> da = dailyRepository.findByUserAndDate(user, cursor);
+             // 20251101  有打卡记录才算连续
              boolean present = da.isPresent() && da.get().getCheckIn() != null;
              
+             // 20251101  如果请假（且没打卡），也视为中断（"不饶过请假休息"）
+             // 20251101  如果是今天且还没打卡，不中断连续计算，继续往前看
              if (!present) {
-                 // 20251101  如果是今天且还没打卡，不中断连续计算，继续往前看
                  if (cursor.equals(today)) {
                      cursor = cursor.minusDays(1);
                      continue;
@@ -689,5 +699,29 @@ public class ClockController {
         map.put("punctualityRate", 0.0);
         map.put("totalWorkedMinutes", totalMinutes);
         return map;
+    }
+
+    private int computeWorkedMinutes(User user, LocalDate date, Instant checkIn, Instant checkOut) {
+        if (checkIn == null || checkOut == null) return 0;
+        long total = ChronoUnit.MINUTES.between(checkIn, checkOut);
+        
+        if (user.getRestStartTime() != null && user.getRestEndTime() != null) {
+            // 20251101  将休息时间转为当天的 Instant
+            Instant restStart = date.atTime(user.getRestStartTime()).atZone(zone).toInstant();
+            Instant restEnd = date.atTime(user.getRestEndTime()).atZone(zone).toInstant();
+            
+            // 20251101  计算 [CheckIn, CheckOut] 与 [RestStart, RestEnd] 的交集
+            Instant overlapStart = checkIn.isAfter(restStart) ? checkIn : restStart;
+            Instant overlapEnd = checkOut.isBefore(restEnd) ? checkOut : restEnd;
+            
+            // 20251101  只有当交集有效（开始时间早于结束时间）时才扣除
+            // 20251101  场景1：早退（在休息开始前下班）-> overlapEnd (CheckOut) < overlapStart (RestStart) -> 不扣
+            // 20251101  场景2：晚到（在休息结束后上班）-> overlapEnd (RestEnd) < overlapStart (CheckIn) -> 不扣
+            if (overlapEnd.isAfter(overlapStart)) {
+                long overlap = ChronoUnit.MINUTES.between(overlapStart, overlapEnd);
+                total -= Math.max(0, overlap);
+            }
+        }
+        return (int) Math.max(0, total);
     }
 }
