@@ -78,16 +78,30 @@ public class AuthController {
         }
 
         // 20250515  3. 登录成功，返回用户基本信息及考勤配置
-        return ResponseEntity.ok(Map.of(
-                "message", "登录成功",
-                "userId", user.getId(),
-                "username", user.getUsername(),
-                "role", user.getRole(),
-                // 20250515  返回工作时间设置，若未设置则使用默认值
-                "workStartTime", user.getWorkStartTime() != null ? user.getWorkStartTime().toString().substring(0, 5) : "09:00",
-                "workEndTime", user.getWorkEndTime() != null ? user.getWorkEndTime().toString().substring(0, 5) : "17:30",
-                "monthlyWorkTimeLimit", user.getMonthlyWorkTimeLimit() != null ? user.getMonthlyWorkTimeLimit() : 160
-        ));
+        java.util.Set<String> permissions = user.getAccessiblePages().stream()
+                .map(com.liuyuxi.attendance.user.SysPage::getCode)
+                .collect(java.util.stream.Collectors.toSet());
+
+        java.util.Map<String, Object> response = new java.util.HashMap<>();
+        response.put("message", "登录成功");
+        response.put("userId", user.getId());
+        response.put("username", user.getUsername());
+        response.put("role", user.getRole());
+        response.put("permissions", permissions);
+        response.put("workStartTime", user.getWorkStartTime() != null ? user.getWorkStartTime().toString().substring(0, 5) : "09:00");
+        response.put("workEndTime", user.getWorkEndTime() != null ? user.getWorkEndTime().toString().substring(0, 5) : "17:30");
+        response.put("monthlyWorkTimeLimit", user.getMonthlyWorkTimeLimit() != null ? user.getMonthlyWorkTimeLimit() : 160);
+        
+        // 20250615  返回个人资料字段
+        response.put("fullName", user.getFullName());
+        response.put("avatarUrl", user.getAvatarUrl());
+        response.put("department", user.getDepartment());
+        response.put("position", user.getPosition());
+        response.put("email", user.getEmail());
+        response.put("phone", user.getPhone());
+        response.put("bio", user.getBio());
+
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -125,6 +139,27 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("message", "设置已更新"));
     }
 
+    /**
+     * 20250615  更新个人资料
+     */
+    @PutMapping("/profile")
+    public ResponseEntity<Map<String, Object>> updateProfile(@RequestHeader("X-User-Id") Long userId, @RequestBody ProfileRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+
+        if (request.fullName() != null) user.setFullName(request.fullName());
+        if (request.avatarUrl() != null) user.setAvatarUrl(request.avatarUrl());
+        if (request.department() != null) user.setDepartment(request.department());
+        if (request.position() != null) user.setPosition(request.position());
+        if (request.email() != null) user.setEmail(request.email());
+        if (request.phone() != null) user.setPhone(request.phone());
+        if (request.bio() != null) user.setBio(request.bio());
+
+        userRepository.save(user);
+
+        return ResponseEntity.ok(Map.of("message", "个人资料已更新"));
+    }
+
     // removed forgot/reset password endpoints
 
     // 20250515  请求体定义：登录
@@ -135,6 +170,9 @@ public class AuthController {
 
     // 20250515  请求体定义：设置更新
     record SettingsRequest(String workStartTime, String workEndTime, Integer monthlyWorkTimeLimit, String restStartTime, String restEndTime) {}
+    
+    // 20250615  请求体定义：个人资料更新
+    record ProfileRequest(String fullName, String avatarUrl, String department, String position, String email, String phone, String bio) {}
 
     // 20250515  请求体定义：修改密码
     record ChangePasswordRequest(String oldPassword, String newPassword) {}

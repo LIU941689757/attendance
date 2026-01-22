@@ -31,7 +31,8 @@ public class ClockController {
     private final StatusCalculationService statusService;
     private final LeaveApplicationRepository leaveApplicationRepository;
     private final SystemNotificationRepository systemNotificationRepository;
-    private final ZoneId zone = ZoneId.of("Asia/Shanghai");
+    // 20251101  直接使用服务器系统默认时区（日本时间）
+    private final ZoneId zone = ZoneId.systemDefault();
 
     public ClockController(UserRepository userRepository, 
                            AttendanceRecordRepository recordRepository,
@@ -422,9 +423,18 @@ public class ClockController {
             item.put("date", date.format(dateFormatter));
             
             if (da != null) {
+                // 20251101  后端格式化时间，避免前端时区差异导致显示错误
                 item.put("checkIn", da.getCheckIn() != null ? da.getCheckIn().atZone(zone).format(timeFormatter) : null);
                 item.put("checkOut", da.getCheckOut() != null ? da.getCheckOut().atZone(zone).format(timeFormatter) : null);
-                item.put("status", da.getStatus());
+                
+                // 20251101  如果是今天，实时计算状态，避免读取到旧的"Missing"状态
+                if (date.equals(LocalDate.now(zone))) {
+                    // 20251101  传入原始Instant进行计算，StatusCalculationService内部会处理
+                    item.put("status", statusService.calculateStatus(user, date, da.getCheckIn(), da.getCheckOut()));
+                } else {
+                    item.put("status", da.getStatus());
+                }
+
                 item.put("isModified", da.getIsModified());
                 item.put("correctionReason", da.getCorrectionReason());
                 item.put("workTimeMinutes", da.getWorkTimeMinutes());
@@ -480,8 +490,12 @@ public class ClockController {
         } else {
             // 20251101  下班打卡：总是更新为最新一次
             // 20251101  如果已有下班记录，再次打卡标记为已修正
+            // 20251101  防抖处理：只有当两次打卡间隔超过1分钟时才标记为修正
             if (daily.getCheckOut() != null) {
-                daily.setIsModified(true);
+                long diffSeconds = Math.abs(ChronoUnit.SECONDS.between(daily.getCheckOut(), record.getTimestamp()));
+                if (diffSeconds > 60) {
+                    daily.setIsModified(true);
+                }
             }
             daily.setCheckOut(record.getTimestamp());
         }
@@ -527,8 +541,10 @@ public class ClockController {
         }
 
         Map<String, Object> todaySummary = new HashMap<>();
-        todaySummary.put("firstIn", firstIn);
-        todaySummary.put("lastOut", lastOut);
+        // 20251101  后端格式化时间，避免前端时区问题
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm");
+        todaySummary.put("firstIn", firstIn != null ? firstIn.atZone(zone).format(fmt) : null);
+        todaySummary.put("lastOut", lastOut != null ? lastOut.atZone(zone).format(fmt) : null);
         todaySummary.put("workedMinutes", workedMinutes);
         todaySummary.put("isModified", isModified);
 
@@ -629,7 +645,13 @@ public class ClockController {
                  if (da != null && da.getStatus() != null) {
                      status = da.getStatus();
                  } else {
+                     // 20251101  如果没有记录，计算状态（可能是 Absent, Missing, Holiday 等）
                      status = statusService.calculateStatus(user, day, null, null);
+                 }
+                 
+                 // 20251101  处理 Corrected 前缀，确保前端能正确映射颜色
+                 if (status.startsWith("Corrected")) {
+                     status = status.substring(9);
                  }
                  status = status.toLowerCase();
             }

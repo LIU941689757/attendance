@@ -58,6 +58,36 @@ public class User {
     @Column(name = "rest_end_time")
     private LocalTime restEndTime;
 
+    // 20250615  个人资料字段
+    @Column(name = "full_name", length = 50)
+    private String fullName;
+
+    @Column(name = "avatar_url", length = 255)
+    private String avatarUrl;
+
+    @Column(length = 50)
+    private String department;
+
+    @Column(length = 50)
+    private String position;
+
+    @Column(length = 100)
+    private String email;
+
+    @Column(length = 20)
+    private String phone;
+
+    @Column(length = 500)
+    private String bio;
+
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(
+        name = "user_page_permissions",
+        joinColumns = @JoinColumn(name = "user_id"),
+        inverseJoinColumns = @JoinColumn(name = "page_id")
+    )
+    private java.util.Set<SysPage> accessiblePages = new java.util.HashSet<>();
+
     protected User() {}  // 20250501  JPA 需要
 
     public User(String username, String password) {
@@ -68,6 +98,9 @@ public class User {
 
     // --- Getter 和 Setter 方法 ---
     
+    public java.util.Set<SysPage> getAccessiblePages() { return accessiblePages; }
+    public void setAccessiblePages(java.util.Set<SysPage> accessiblePages) { this.accessiblePages = accessiblePages; }
+
     public Long getId() { return id; }
     
     public String getUsername() { return username; }
@@ -92,4 +125,26 @@ public class User {
 
     public LocalTime getRestEndTime() { return restEndTime; }
     public void setRestEndTime(LocalTime restEndTime) { this.restEndTime = restEndTime; }
+
+    // 20250615  个人资料 Getters/Setters
+    public String getFullName() { return fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+
+    public String getPosition() { return position; }
+    public void setPosition(String position) { this.position = position; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public String getBio() { return bio; }
+    public void setBio(String bio) { this.bio = bio; }
 }

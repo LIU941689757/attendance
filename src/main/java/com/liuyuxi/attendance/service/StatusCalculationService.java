@@ -14,7 +14,8 @@ import java.time.*;
 public class StatusCalculationService {
 
     private final JapanHolidayRepository holidayRepository;
-    private final ZoneId zone = ZoneId.of("Asia/Shanghai");
+    // 20251101  直接使用服务器系统默认时区（日本时间）
+    private final ZoneId zone = ZoneId.systemDefault();
 
     public StatusCalculationService(JapanHolidayRepository holidayRepository) {
         this.holidayRepository = holidayRepository;
@@ -43,7 +44,28 @@ public class StatusCalculationService {
             return "Holiday"; // 20250610  正常休息
         }
 
+        // 20250610  获取用户设定的工作时间阈值 (默认 09:00 - 17:30)
+        LocalTime startThreshold = user.getWorkStartTime() != null ? user.getWorkStartTime() : LocalTime.of(9, 0);
+        LocalTime endThreshold = user.getWorkEndTime() != null ? user.getWorkEndTime() : LocalTime.of(17, 30);
+
         // 20250610  工作日逻辑
+        // 20250610  特殊处理：如果是当天，且未完成打卡，不显示缺勤或缺卡
+        LocalDate today = LocalDate.now(zone);
+        if (date.equals(today)) {
+            if (checkIn == null && checkOut == null) {
+                return "Normal"; // 尚未开始打卡，显示正常
+            }
+            if (checkIn != null && checkOut == null) {
+                // 已上班打卡，尚未下班
+                // 仅判断是否迟到
+                LocalTime inTime = checkIn.atZone(zone).toLocalTime();
+                if (inTime.isAfter(startThreshold)) {
+                    return "Late";
+                }
+                return "Normal"; // 正常工作中
+            }
+        }
+
         if (checkIn == null && checkOut == null) {
             return "Absent"; // 20250610  缺勤 (完全没打卡)
         }
@@ -51,10 +73,6 @@ public class StatusCalculationService {
         if (checkIn == null || checkOut == null) {
             return "Missing"; // 20250610  缺卡 (有一次打卡记录缺失)
         }
-
-        // 20250610  获取用户设定的工作时间阈值 (默认 09:00 - 17:30)
-        LocalTime startThreshold = user.getWorkStartTime() != null ? user.getWorkStartTime() : LocalTime.of(9, 0);
-        LocalTime endThreshold = user.getWorkEndTime() != null ? user.getWorkEndTime() : LocalTime.of(17, 30);
 
         boolean isLate = false;
         boolean isEarly = false;
