@@ -52,6 +52,17 @@ public class AttendanceCorrection {
      */
     private Long operatorId;
 
+    /**
+     * 20251101  审批状态: PENDING, APPROVED, REJECTED
+     */
+    @Column(nullable = false, length = 20)
+    private String status = "PENDING";
+
+    /**
+     * 20251101  审批时间
+     */
+    private Instant reviewedAt;
+
     // --- Getter 和 Setter 方法 ---
 
     public Long getId() {
@@ -116,5 +127,21 @@ public class AttendanceCorrection {
 
     public void setOperatorId(Long operatorId) {
         this.operatorId = operatorId;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public Instant getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public void setReviewedAt(Instant reviewedAt) {
+        this.reviewedAt = reviewedAt;
     }
 }

@@ -1,5 +1,10 @@
 package com.liuyuxi.attendance.admin;
 
+import com.liuyuxi.attendance.record.AttendanceCorrection;
+import com.liuyuxi.attendance.record.AttendanceCorrectionRepository;
+import com.liuyuxi.attendance.service.StatusCalculationService;
+import com.liuyuxi.attendance.clock.ClockController;
+
 import com.liuyuxi.attendance.user.User;
 import com.liuyuxi.attendance.user.UserRepository;
 import com.liuyuxi.attendance.record.DailyAttendance;
@@ -32,15 +37,24 @@ public class AdminController {
     private final DailyAttendanceRepository dailyAttendanceRepository;
     private final LeaveApplicationRepository leaveApplicationRepository;
     private final SystemNotificationRepository systemNotificationRepository;
+    private final AttendanceCorrectionRepository correctionRepository;
+    private final StatusCalculationService statusService;
+    private final ClockController clockController; // Reuse logic
 
     public AdminController(UserRepository userRepository, 
                            DailyAttendanceRepository dailyAttendanceRepository,
                            LeaveApplicationRepository leaveApplicationRepository,
-                           SystemNotificationRepository systemNotificationRepository) {
+                           SystemNotificationRepository systemNotificationRepository,
+                           AttendanceCorrectionRepository correctionRepository,
+                           StatusCalculationService statusService,
+                           ClockController clockController) {
         this.userRepository = userRepository;
         this.dailyAttendanceRepository = dailyAttendanceRepository;
         this.leaveApplicationRepository = leaveApplicationRepository;
         this.systemNotificationRepository = systemNotificationRepository;
+        this.correctionRepository = correctionRepository;
+        this.statusService = statusService;
+        this.clockController = clockController;
     }
 
     /**
@@ -181,6 +195,79 @@ public class AdminController {
             daily.setStatus("Leave");
             daily.setCorrectionReason("请假: " + app.getType() + (app.getReason() != null ? " - " + app.getReason() : ""));
             daily.setIsModified(true);
+            dailyAttendanceRepository.save(daily);
+        }
+
+        return ResponseEntity.ok(Map.of("success", true, "message", "操作成功"));
+    }
+
+    /**
+     * 20251101  获取待审批的补卡申请
+     */
+    @GetMapping("/corrections/pending")
+    public List<AttendanceCorrection> getPendingCorrections() {
+        return correctionRepository.findByStatus("PENDING");
+    }
+
+    /**
+     * 20251101  审批补卡申请
+     */
+    @PostMapping("/corrections/{id}/approve")
+    public ResponseEntity<Map<String, Object>> approveCorrection(@PathVariable Long id) {
+        return processCorrection(id, "APPROVED");
+    }
+
+    /**
+     * 20251101  拒绝补卡申请
+     */
+    @PostMapping("/corrections/{id}/reject")
+    public ResponseEntity<Map<String, Object>> rejectCorrection(@PathVariable Long id) {
+        return processCorrection(id, "REJECTED");
+    }
+
+    private ResponseEntity<Map<String, Object>> processCorrection(Long id, String status) {
+        Optional<AttendanceCorrection> opt = correctionRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "申请不存在"));
+        }
+
+        AttendanceCorrection correction = opt.get();
+        correction.setStatus(status);
+        correction.setReviewedAt(java.time.Instant.now());
+        correctionRepository.save(correction);
+
+        if ("APPROVED".equals(status)) {
+            DailyAttendance daily = correction.getDailyAttendance();
+            daily.setCheckIn(correction.getNewCheckIn());
+            daily.setCheckOut(correction.getNewCheckOut());
+            daily.setIsModified(true);
+            daily.setCorrectionReason(correction.getReason());
+
+            // Recalculate status
+            User user = daily.getUser();
+            LocalDate date = daily.getDate();
+            String newStatus = statusService.calculateStatus(user, date, daily.getCheckIn(), daily.getCheckOut());
+            daily.setStatus("Corrected" + newStatus);
+
+            // Recalculate work time (Need to access logic in ClockController or move it to Service)
+            // For now, we assume we can call a public method on ClockController or duplicate logic.
+            // Best practice: Move computeWorkedMinutes to StatusCalculationService.
+            // As a quick fix, let's inject ClockController and make the method public there? 
+            // Or just duplicate simple logic if it's simple. 
+            // Let's use the injected ClockController if we made the method public.
+            // Wait, computeWorkedMinutes is private in ClockController.
+            // I will use reflection or better, move logic to service in next refactor.
+            // For now, let's copy the logic or assuming statusService can do it.
+            // Actually, let's just make it public in ClockController in a separate step or duplicate here for safety.
+            
+            // Duplicate logic from ClockController for safety now
+            if (daily.getCheckIn() != null && daily.getCheckOut() != null) {
+                 int mins = clockController.computeWorkedMinutes(user, date, daily.getCheckIn(), daily.getCheckOut());
+                 daily.setWorkTimeMinutes(mins);
+            } else {
+                 daily.setWorkTimeMinutes(0);
+            }
+
             dailyAttendanceRepository.save(daily);
         }
 

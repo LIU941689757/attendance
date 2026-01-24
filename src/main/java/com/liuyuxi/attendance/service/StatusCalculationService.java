@@ -48,12 +48,27 @@ public class StatusCalculationService {
         LocalTime startThreshold = user.getWorkStartTime() != null ? user.getWorkStartTime() : LocalTime.of(9, 0);
         LocalTime endThreshold = user.getWorkEndTime() != null ? user.getWorkEndTime() : LocalTime.of(17, 30);
 
-        // 20250610  工作日逻辑
-        // 20250610  特殊处理：如果是当天，且未完成打卡，不显示缺勤或缺卡
         LocalDate today = LocalDate.now(zone);
+        
+        // 20251101  未来日期：显示为"Future"
+        if (date.isAfter(today)) {
+            return "Future";
+        }
+
+        // 20250610  工作日逻辑
+        // 20250610  特殊处理：如果是当天，且未完成打卡
         if (date.equals(today)) {
             if (checkIn == null && checkOut == null) {
-                return "Normal"; // 尚未开始打卡，显示正常
+                LocalTime now = LocalTime.now(zone);
+                // 20251101  如果已经过了下班时间，视为缺勤
+                if (now.isAfter(endThreshold)) {
+                    return "Absent";
+                }
+                // 20251101  如果过了上班时间，视为迟到
+                if (now.isAfter(startThreshold)) {
+                    return "Late";
+                }
+                return "Normal"; // 尚未开始打卡，且未迟到
             }
             if (checkIn != null && checkOut == null) {
                 // 已上班打卡，尚未下班

@@ -130,33 +130,25 @@ public class ClockController {
 
         correction.setNewCheckIn(newCheckIn);
         correction.setNewCheckOut(newCheckOut);
+        correction.setStatus("PENDING"); // 20251101  设置为待审批
         correctionRepository.save(correction);
 
-        // 20251101  更新当日考勤
-        daily.setCheckIn(newCheckIn);
-        daily.setCheckOut(newCheckOut);
-        daily.setIsModified(true); // 20251101  标记为已修改
-        daily.setCorrectionReason(reason);
-
-        // 20251101  重新计算状态 (如: 正常, 迟到, 早退)
-        String status = statusService.calculateStatus(user, date, newCheckIn, newCheckOut);
-        
-        // 20251101  状态加上"Corrected"前缀，便于前端区分
-        daily.setStatus("Corrected" + status);
-
-        // 20251101  重新计算工时
-        if (newCheckIn != null && newCheckOut != null) {
-            int mins = computeWorkedMinutes(user, date, newCheckIn, newCheckOut);
-            daily.setWorkTimeMinutes(mins);
-        } else {
-            daily.setWorkTimeMinutes(0);
-        }
-
-        dailyRepository.save(daily);
+        // 20251101  仅提交申请，不直接更新考勤数据
+        // daily.setCheckIn(newCheckIn);
+        // daily.setCheckOut(newCheckOut);
+        // daily.setIsModified(true);
+        // daily.setCorrectionReason(reason);
+        // String status = statusService.calculateStatus(user, date, newCheckIn, newCheckOut);
+        // daily.setStatus("Corrected" + status);
+        // if (newCheckIn != null && newCheckOut != null) {
+        //     int mins = computeWorkedMinutes(user, date, newCheckIn, newCheckOut);
+        //     daily.setWorkTimeMinutes(mins);
+        // }
+        // dailyRepository.save(daily);
 
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);
-        response.put("daily", daily);
+        response.put("message", "补卡申请已提交，等待管理员审批");
         return ResponseEntity.ok(response);
     }
 
@@ -723,7 +715,11 @@ public class ClockController {
         return map;
     }
 
-    private int computeWorkedMinutes(User user, LocalDate date, Instant checkIn, Instant checkOut) {
+    /**
+     * 20251101  计算当日工时 (分钟)
+     * 20251101  扣除休息时间
+     */
+    public int computeWorkedMinutes(User user, LocalDate date, Instant checkIn, Instant checkOut) {
         if (checkIn == null || checkOut == null) return 0;
         long total = ChronoUnit.MINUTES.between(checkIn, checkOut);
         
