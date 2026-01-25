@@ -5,21 +5,33 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * 20250502  系统配置实体
- * 20250502  存储简单的键值对配置，如系统版本号、公告信息等
+ * 系统配置实体 (System Configuration Entity)
+ * <p>
+ * 映射 "system_config" 表。
+ * 这是一个简单的 Key-Value (键值对) 存储表，用于保存全局系统设置。
+ * 例如：系统版本号、全局公告开关、默认考勤规则等。
+ * </p>
  */
 @Entity
 @Table(name = "system_config")
 public class SystemConfig {
     
     /**
-     * 20250502  配置键 (如 app_version)
+     * 配置键 (Config Key)
+     * <p>
+     * 配置项的唯一标识符，作为主键。
+     * 例如："app_version", "maintenance_mode"。
+     * </p>
      */
     @Id
     private String configKey;
     
     /**
-     * 20250502  配置值 (如 1.0.26.0)
+     * 配置值 (Config Value)
+     * <p>
+     * 配置项对应的值。
+     * 例如："1.0.0", "true"。
+     * </p>
      */
     private String configValue;
 

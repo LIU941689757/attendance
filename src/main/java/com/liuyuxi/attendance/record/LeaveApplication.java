@@ -6,47 +6,83 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 20250701  请假申请实体
- * 20250701  记录用户提交的请假请求，等待管理员审批
+ * 请假申请实体 (Leave Application Entity)
+ * <p>
+ * 映射 "leave_applications" 表。
+ * 用于记录用户提交的请假请求（如病假、年假），以及管理员的审批状态。
+ * </p>
  */
 @Entity
 @Table(name = "leave_applications")
 public class LeaveApplication {
 
+    /**
+     * 申请ID (Primary Key)
+     */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * 申请人 (Applicant)
+     * <p>
+     * 关联提交该申请的用户。
+     * nullable = false: 必须有关联用户。
+     * </p>
+     */
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    /**
+     * 请假日期 (Leave Date)
+     * <p>
+     * 申请请假的具体日期。
+     * </p>
+     */
     @Column(nullable = false)
     private LocalDate date;
 
     /**
-     * 20250701  请假类型 (sick, annual, personal, remote)
+     * 请假类型 (Leave Type)
+     * <p>
+     * 例如: "sick" (病假), "annual" (年假), "personal" (事假), "remote" (远程办公) 等。
+     * </p>
      */
     @Column(nullable = false, length = 20)
     private String type;
 
     /**
-     * 20250701  请假原因
+     * 请假理由 (Reason)
+     * <p>
+     * 用户填写的具体请假说明。
+     * </p>
      */
     @Column(length = 255)
     private String reason;
 
     /**
-     * 20250701  状态: PENDING(待审批), APPROVED(已批准), REJECTED(已拒绝)
+     * 审批状态 (Status)
+     * <p>
+     * 当前申请的处理状态。
+     * 可能的值: "PENDING"(待审批), "APPROVED"(已批准), "REJECTED"(已拒绝)。
+     * 默认为 "PENDING"。
+     * </p>
      */
     @Column(nullable = false, length = 20)
     private String status = "PENDING";
 
+    /**
+     * 申请提交时间 (Created At)
+     */
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     /**
-     * 20250701  审批时间
+     * 审批时间 (Reviewed At)
+     * <p>
+     * 管理员进行批准或拒绝操作的时间。
+     * </p>
      */
     @Column(name = "reviewed_at")
     private LocalDateTime reviewedAt;

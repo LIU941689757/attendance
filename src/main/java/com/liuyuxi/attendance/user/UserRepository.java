@@ -5,18 +5,24 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 
 /**
- * 20250501  用户数据访问接口
- * 20250501  负责用户的增删改查
+ * 用户仓库接口 (User Repository)
+ * <p>
+ * 该接口继承自 Spring Data JPA 的 {@link JpaRepository}，
+ * 自动提供了针对 {@link User} 实体的标准 CRUD（增删改查）操作，无需手动编写 SQL。
+ * </p>
  */
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
     /**
-     * 20250501  根据用户名查找用户
-     * 20250501  用于登录认证和注册查重
-     * 
-     * @param username 20250501  用户名
-     * @return         20250501  可能存在的用户对象
+     * 根据用户名查询用户
+     * <p>
+     * Spring Data JPA 会自动根据方法名生成 SQL 查询：
+     * <code>SELECT * FROM users WHERE username = ?</code>
+     * </p>
+     *
+     * @param username 要查找的用户名
+     * @return 包含用户的 Optional 对象，如果找不到则为空
      */
     Optional<User> findByUsername(String username);
 }

@@ -6,54 +6,94 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * 20250510  每日考勤汇总实体
- * 20250510  按"人+天"维度聚合打卡记录，用于展示和统计
- * 20250510  包含当天的最早签到、最晚签退、工作时长和最终状态
+ * 每日考勤实体 (Daily Attendance Entity)
+ * <p>
+ * 映射 "daily_attendance" 表。
+ * 该类代表用户每一天的考勤汇总记录，是考勤系统的核心数据。
+ * 它按 "用户 + 日期" 的维度，聚合了当天的最早签到、最晚签退、工作时长以及最终的考勤状态。
+ * </p>
  */
 @Entity
 @Table(name = "daily_attendance")
 public class DailyAttendance {
 
+    /**
+     * 主键 ID
+     * <p>
+     * @GeneratedValue(strategy = GenerationType.IDENTITY): 
+     * 使用数据库自增列 (Auto Increment) 生成主键，适用于 MySQL 等数据库。
+     * </p>
+     */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * 关联用户 (User)
+     * <p>
+     * @ManyToOne: 多对一关系，多个考勤记录属于同一个用户。
+     * @JoinColumn: 指定外键列名为 "user_id"。
+     * </p>
+     */
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
 
     /**
-     * 20250510  考勤日期
+     * 考勤日期 (Date)
+     * <p>
+     * 记录这是哪一天的考勤。
+     * </p>
      */
     private LocalDate date;
 
     /**
-     * 20250510  最早签到时间 (UTC)
+     * 最早签到时间 (Check-In Time)
+     * <p>
+     * 当天最早的一次打卡时间（UTC 时间戳）。
+     * </p>
      */
     private Instant checkIn;
 
     /**
-     * 20250510  最晚签退时间 (UTC)
+     * 最晚签退时间 (Check-Out Time)
+     * <p>
+     * 当天最晚的一次打卡时间（UTC 时间戳）。
+     * </p>
      */
     private Instant checkOut;
 
     /**
-     * 20250510  考勤状态 (Normal, Late, Early, Absent, etc.)
+     * 考勤状态 (Status)
+     * <p>
+     * 记录当天的最终考勤结果，例如：
+     * "Normal" (正常), "Late" (迟到), "Early" (早退), "Absent" (缺勤) 等。
+     * </p>
      */
     private String status;
 
     /**
-     * 20250510  当日工时 (分钟)
+     * 工作时长 (Work Time in Minutes)
+     * <p>
+     * 当天实际工作的总分钟数。
+     * </p>
      */
     private Integer workTimeMinutes;
 
     /**
-     * 20250510  是否被修正过 (补卡/人工修改)
+     * 是否被修正 (Is Modified)
+     * <p>
+     * 标记该记录是否经过人工修改（如补卡申请通过、管理员修改）。
+     * true 表示已修正，false 表示原始记录。
+     * </p>
      */
     private Boolean isModified;
 
     /**
-     * 20250510  修正原因 / 请假原因
+     * 修正原因 (Correction Reason)
+     * <p>
+     * 如果记录被修改，此处存储修改原因或关联的请假原因。
+     * </p>
      */
     private String correctionReason;
 

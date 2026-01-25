@@ -7,14 +7,17 @@ import org.springframework.stereotype.Service;
 import java.time.*;
 
 /**
- * 20250610  考勤状态计算服务
- * 20250610  负责根据打卡时间、节假日及用户配置判定每日考勤状态
+ * 考勤状态计算服务
+ *
+ * 这是一个核心业务服务类，负责根据用户的打卡时间、工作时间配置以及节假日信息，
+ * 判定某一天的具体考勤状态（如正常、迟到、早退、缺勤等）。
  */
 @Service
 public class StatusCalculationService {
 
     private final JapanHolidayRepository holidayRepository;
-    // 20251101  直接使用服务器系统默认时区（日本时间）
+    
+    // 统一使用服务器默认时区
     private final ZoneId zone = ZoneId.systemDefault();
 
     public StatusCalculationService(JapanHolidayRepository holidayRepository) {
@@ -22,57 +25,71 @@ public class StatusCalculationService {
     }
 
     /**
-     * 20250610  计算考勤状态
-     * 
-     * @param user     20250610  用户信息（包含工作时间配置）
-     * @param date     20250610  考勤日期
-     * @param checkIn  20250610  上班打卡时间
-     * @param checkOut 20250610  下班打卡时间
-     * @return         20250610  状态字符串 (Normal/Late/Early/Absent/Holiday/...)
+     * 计算考勤状态
+     *
+     * 根据给定的日期和打卡时间，返回对应的考勤状态字符串。
+     *
+     * @param user     用户信息（包含工作时间配置：上班时间、下班时间）
+     * @param date     考勤日期
+     * @param checkIn  上班打卡时间 (Instant)
+     * @param checkOut 下班打卡时间 (Instant)
+     * @return 状态字符串，可能的值包括：
+     *         - Normal: 正常
+     *         - Late: 迟到
+     *         - Early: 早退
+     *         - Absent: 缺勤
+     *         - Holiday: 节假日/休息日
+     *         - HolidayWork: 节假日加班
+     *         - Future: 未来日期
+     *         - Missing: 缺卡（只有上班或只有下班）
+     *         - Overtime: 加班
      */
     public String calculateStatus(User user, LocalDate date, Instant checkIn, Instant checkOut) {
-        // 20250610  1. 检查是否为周末或节假日
+        // 1. 检查是否为休息日（周末或法定节假日）
         boolean isWeekend = date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
         boolean isHoliday = holidayRepository.existsById(date);
         boolean isRestDay = isWeekend || isHoliday;
 
-        // 20250610  如果是休息日
+        // 如果是休息日
         if (isRestDay) {
+            // 如果有打卡记录，则视为节假日加班
             if (checkIn != null || checkOut != null) {
-                return "HolidayWork"; // 20250610  节假日加班
+                return "HolidayWork";
             }
-            return "Holiday"; // 20250610  正常休息
+            // 否则为正常休息
+            return "Holiday";
         }
 
-        // 20250610  获取用户设定的工作时间阈值 (默认 09:00 - 17:30)
+        // 2. 获取用户设定的工作时间阈值 (如果未设置，则使用默认值 09:00 - 17:30)
         LocalTime startThreshold = user.getWorkStartTime() != null ? user.getWorkStartTime() : LocalTime.of(9, 0);
         LocalTime endThreshold = user.getWorkEndTime() != null ? user.getWorkEndTime() : LocalTime.of(17, 30);
 
         LocalDate today = LocalDate.now(zone);
         
-        // 20251101  未来日期：显示为"Future"
+        // 3. 处理未来日期
         if (date.isAfter(today)) {
             return "Future";
         }
 
-        // 20250610  工作日逻辑
-        // 20250610  特殊处理：如果是当天，且未完成打卡
+        // 4. 处理当天的实时状态
+        // 如果是今天，且打卡流程尚未结束，需要根据当前时间给出动态状态
         if (date.equals(today)) {
+            // 情况A: 尚未打卡
             if (checkIn == null && checkOut == null) {
                 LocalTime now = LocalTime.now(zone);
-                // 20251101  如果已经过了下班时间，视为缺勤
+                // 如果当前时间已经超过了下班时间，视为缺勤
                 if (now.isAfter(endThreshold)) {
                     return "Absent";
                 }
-                // 20251101  如果过了上班时间，视为迟到
+                // 如果当前时间已经超过了上班时间，视为迟到
                 if (now.isAfter(startThreshold)) {
                     return "Late";
                 }
-                return "Normal"; // 尚未开始打卡，且未迟到
+                return "Normal"; // 还没到上班时间或正好在上班前，暂显示正常
             }
+            // 情况B: 已上班打卡，但未下班
             if (checkIn != null && checkOut == null) {
-                // 已上班打卡，尚未下班
-                // 仅判断是否迟到
+                // 检查上班时间是否迟到
                 LocalTime inTime = checkIn.atZone(zone).toLocalTime();
                 if (inTime.isAfter(startThreshold)) {
                     return "Late";
@@ -81,14 +98,19 @@ public class StatusCalculationService {
             }
         }
 
+        // 5. 处理历史日期的状态（或今天已完成打卡的情况）
+        
+        // 完全没有打卡记录 -> 缺勤
         if (checkIn == null && checkOut == null) {
-            return "Absent"; // 20250610  缺勤 (完全没打卡)
+            return "Absent";
         }
         
+        // 只有一次打卡记录 -> 缺卡
         if (checkIn == null || checkOut == null) {
-            return "Missing"; // 20250610  缺卡 (有一次打卡记录缺失)
+            return "Missing";
         }
 
+        // 6. 综合判定（迟到、早退、加班）
         boolean isLate = false;
         boolean isEarly = false;
         boolean isOvertime = false;
@@ -96,23 +118,23 @@ public class StatusCalculationService {
         LocalTime inTime = checkIn.atZone(zone).toLocalTime();
         LocalTime outTime = checkOut.atZone(zone).toLocalTime();
 
-        // 20250610  判定迟到
+        // 判定迟到：上班打卡时间晚于规定时间
         if (inTime.isAfter(startThreshold)) {
             isLate = true;
         }
 
-        // 20250610  判定早退
+        // 判定早退：下班打卡时间早于规定时间
         if (outTime.isBefore(endThreshold)) {
             isEarly = true;
         }
         
-        // 20250610  判定加班 (下班时间晚于规定时间15分钟以上)
+        // 判定加班：下班时间晚于规定时间15分钟以上
         if (outTime.isAfter(endThreshold.plusMinutes(15))) {
             isOvertime = true;
         }
 
-        // 20250610  优先级判定: 早退 > 迟到 > 加班 > 正常
-        // 20250610  早退和迟到属于负面状态，优先显示
+        // 7. 确定最终状态优先级
+        // 通常负面状态（早退、迟到）优先级高于正面状态（加班、正常）
         if (isEarly) return "Early";
         if (isLate) return "Late";
         if (isOvertime) return "Overtime";
